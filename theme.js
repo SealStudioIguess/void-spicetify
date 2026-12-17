@@ -100,13 +100,14 @@
   pl.querySelector('#v-meta').appendChild(eq);
   const L = document.createElement('div');
   L.id = 'v-lyrics';
-  L.innerHTML = '<button id="v-lyclose" aria-label="Close lyrics">✕</button><div id="v-lines"></div>';
+  L.innerHTML = '<div id="v-ver">Void 1.1</div><button id="v-lyclose" aria-label="Close lyrics">✕</button><div id="v-lines"></div>';
   B.appendChild(L);
   const box = L.querySelector('#v-lines');
-  let uri = null, lines = [], synced = false, cur = -1, req = 0, userScroll = 0;
+  let uri = null, lines = [], synced = false, cur = -1, req = 0, userScroll = 0, failed = false;
+  const limit = (pr, ms) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
 
   async function fromSpotify(id) {
-    const r = await S.CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`);
+    const r = await limit(S.CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`), 6000);
     const ls = r?.lyrics?.lines;
     if (!ls?.length) throw 0;
     return { synced: r.lyrics.syncType === 'LINE_SYNCED', lines: ls.map(l => ({ t: +l.startTimeMs, s: l.words || '♪' })) };
@@ -115,22 +116,25 @@
     const q = new URLSearchParams({ track_name: m.title || '', artist_name: m.artist_name || '' });
     const r = await fetch('https://lrclib.net/api/search?' + q, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw 0;
-    const all = await r.json(), d = P.getDuration() / 1000;
-    const ok = all.filter(x => Math.abs(x.duration - d) < 5);
+    const all = await r.json(), d = (+m.duration || P.getDuration()) / 1000;
+    const ok = all.filter(x => !d || Math.abs(x.duration - d) < 5).sort((x, y) => Math.abs(x.duration - d) - Math.abs(y.duration - d));
     const hit = ok.find(x => x.syncedLyrics) || ok.find(x => x.plainLyrics);
     if (!hit) throw 0;
     if (!hit.syncedLyrics) return { synced: false, lines: hit.plainLyrics.split('\n').map(s => ({ t: 0, s })) };
     const out = [];
     for (const row of hit.syncedLyrics.split('\n')) {
-      const x = row.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
-      if (x) out.push({ t: (x[1] * 60 + +x[2]) * 1000, s: x[3] || '♪' });
+      const x = row.match(/^((?:\[\d+:\d+(?:\.\d+)?\]\s*)+)(.*)/);
+      if (x) for (const g of x[1].matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)) out.push({ t: (g[1] * 60 + +g[2]) * 1000, s: x[2].trim() || '♪' });
     }
+    out.sort((a, b) => a.t - b.t);
+    if (!out.length) throw 0;
     return { synced: true, lines: out };
   }
-  function note(t) { box.textContent = ''; const p = document.createElement('p'); p.className = 'note'; p.textContent = t; box.appendChild(p); }
+  S.Platform?.History?.listen?.(() => open(false));
+  function note(t) { box.textContent = ''; const p = document.createElement('p'); p.className = t.startsWith('Finding') ? 'note loading' : 'note'; p.textContent = t; box.appendChild(p); }
   async function load() {
     const it = P.data?.item, me = ++req;
-    uri = it?.uri; lines = []; cur = -1; synced = false;
+    uri = it?.uri; lines = []; cur = -1; synced = false; failed = false; userScroll = 0;
     note('Finding lyrics…');
     let res = null;
     if (uri?.startsWith('spotify:track:')) {
@@ -138,7 +142,7 @@
       catch { try { res = await fromLrclib(it.metadata || {}); } catch {} }
     }
     if (me !== req) return;
-    if (!res) return note('No lyrics for this one');
+    if (!res) { failed = true; return note('No lyrics found. Close and open Lyrics to try again'); }
     ({ lines, synced } = res);
     box.textContent = ''; box.scrollTop = 0;
     for (const l of lines) {
@@ -149,11 +153,12 @@
       });
       else p.textContent = l.s;
       if (synced) p.onclick = () => { userScroll = 0; P.seek(Math.round(l.t)); };
+      p.style.setProperty('--i', Math.min(box.children.length, 12));
       box.appendChild(p);
     }
     box.classList.toggle('plain', !synced);
   }
-  const open = v => { B.classList.toggle('v-ly', v); b.classList.toggle('lit', v); if (v && uri !== P.data?.item?.uri) load(); };
+  const open = v => { B.classList.toggle('v-ly', v); b.classList.toggle('lit', v); if (v && (failed || uri !== P.data?.item?.uri)) load(); };
   b.title = 'Lyrics (right-click: Spicy Lyrics)';
   b.oncontextmenu = e => { e.preventDefault(); open(false); S.Platform.History.push('/SpicyLyrics'); };
   let base = 0, stamp = 0;

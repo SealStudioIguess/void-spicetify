@@ -1,4 +1,4 @@
-# Void
+# Void 1.1
 
 A very dark Spicetify theme with a completely new Spotify UI and a lot of animations.
 
@@ -6,6 +6,9 @@ A very dark Spicetify theme with a completely new Spotify UI and a lot of animat
 ![Lyrics](screenshots/lyrics.png)
 
 *Screenshots are rendered with placeholder content.*
+
+> [!WARNING]
+> We can't promise the lyrics stuff works. This is made by 1 person and an AI, because the human can't code. He's a dumb seal. 🦭
 
 ## Features
 - Floating icon dock and player
