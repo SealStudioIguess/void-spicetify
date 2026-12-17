@@ -34,3 +34,6 @@ spicetify apply
 
 ## Notes
 Spotify updates can break themes. Lyrics come from Spotify, with [LRCLIB](https://lrclib.net) as a fallback (the song title and artist are sent to LRCLIB when the fallback is used).
+
+## License
+[MIT](LICENSE)
