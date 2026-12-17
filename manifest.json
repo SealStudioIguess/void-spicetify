@@ -1,0 +1,11 @@
+{
+  "name": "Void",
+  "description": "A very dark theme with a completely new UI, smooth synced lyrics and a lot of animations",
+  "preview": "screenshots/home.png",
+  "readme": "README.md",
+  "usercss": "user.css",
+  "schemes": "color.ini",
+  "include": ["https://cdn.jsdelivr.net/gh/SealStudioIguess/void-spicetify@main/theme.js"],
+  "authors": [{ "name": "SealStudio", "url": "https://github.com/SealStudioIguess" }],
+  "tags": ["dark", "animated", "lyrics"]
+}
